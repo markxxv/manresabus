@@ -79,7 +79,7 @@
             <div class="mt-3 flex items-center justify-between gap-2">
               <p class="min-w-0 text-sm font-medium tracking-tight sm:text-base" x-text="nextDeparture.routeDest || route.to"></p>
               <span class="flex shrink-0 items-center gap-1.5 text-[11px] text-neutral-600">
-                <span class="size-1.5 rounded-full" :class="nextDeparture.online ? 'bg-neutral-950 motion-safe:animate-pulse' : 'bg-neutral-400'"></span>
+                <span class="size-1.5 rounded-full" :class="nextDeparture.online ? 'bg-neutral-950 motion-safe:animate-pulse' : 'bg-green-400'"></span>
                 <span x-text="nextDeparture.online ? 'Live' : 'Scheduled'"></span>
               </span>
             </div>
@@ -105,7 +105,7 @@
               <div class="min-w-0">
                 <p class="text-xs font-semibold tracking-tight sm:text-sm" x-text="item.routeDest || route.to"></p>
                 <p class="mt-0.5 flex items-center gap-1.5 text-[11px] text-neutral-500">
-                  <span class="size-1.5 shrink-0 rounded-full" :class="item.online ? 'bg-neutral-950' : 'bg-neutral-400'"></span>
+                  <span class="size-1.5 shrink-0 rounded-full" :class="item.online ? 'bg-neutral-950' : 'bg-green-400'"></span>
                   <span x-text="item.online ? 'Live' : 'Scheduled'"></span>
                 </p>
               </div>
