@@ -92,7 +92,7 @@
     <div><p class="text-[11px] text-neutral-500">Estimated arrival</p><p class="text-xs font-medium" x-text="routeDestination(followed.direction)"></p></div>
     <time class="text-2xl font-semibold tracking-tight tabular-nums" x-text="arrivalTime(followed.item, followed.direction) ? formatClock(arrivalTime(followed.item, followed.direction)) : '—'"></time>
   </div>
-  <p class="mt-2 text-[11px] text-neutral-500" role="status" x-text="detailBusy[tripKey(followed.item, followed.direction)] ? 'Checking stop times…' : 'Possible stops · — no time available · position estimated from stop times, not GPS.'"></p>
+  <p class="mt-2 text-[11px] text-neutral-500" role="status" x-show="detailBusy[tripKey(followed.item, followed.direction)]">Checking stop times…</p>
   
 </div>
         </section>
@@ -144,7 +144,7 @@
     <div><p class="text-[11px] text-neutral-500">Estimated arrival</p><p class="text-xs font-medium" x-text="routeDestination(direction)"></p></div>
     <time class="text-2xl font-semibold tracking-tight tabular-nums" x-text="arrivalTime(nextDeparture, direction) ? formatClock(arrivalTime(nextDeparture, direction)) : '—'"></time>
   </div>
-  <p class="mt-2 text-[11px] text-neutral-500" role="status" x-text="detailBusy[tripKey(nextDeparture, direction)] ? 'Checking stop times…' : 'Possible stops · — no time available · position estimated from stop times, not GPS.'"></p>
+  <p class="mt-2 text-[11px] text-neutral-500" role="status" x-show="detailBusy[tripKey(nextDeparture, direction)]">Checking stop times…</p>
   <button type="button" @click="followTrip(nextDeparture, direction)" class="mt-3 flex min-h-11 w-full items-center justify-center gap-2 rounded-lg bg-neutral-950 px-3 text-xs font-semibold text-white focus-visible:outline-2 focus-visible:outline-offset-2" x-text="followed && tripKey(followed.item, followed.direction) === tripKey(nextDeparture, direction) ? 'Following this trip' : 'Follow trip'"></button>
 </div></template>
           </div>
@@ -198,7 +198,7 @@
     <div><p class="text-[11px] text-neutral-500">Estimated arrival</p><p class="text-xs font-medium" x-text="routeDestination(direction)"></p></div>
     <time class="text-2xl font-semibold tracking-tight tabular-nums" x-text="arrivalTime(item, direction) ? formatClock(arrivalTime(item, direction)) : '—'"></time>
   </div>
-  <p class="mt-2 text-[11px] text-neutral-500" role="status" x-text="detailBusy[tripKey(item, direction)] ? 'Checking stop times…' : 'Possible stops · — no time available · position estimated from stop times, not GPS.'"></p>
+  <p class="mt-2 text-[11px] text-neutral-500" role="status" x-show="detailBusy[tripKey(item, direction)]">Checking stop times…</p>
   <button type="button" @click="followTrip(item, direction)" class="mt-3 flex min-h-11 w-full items-center justify-center gap-2 rounded-lg bg-neutral-950 px-3 text-xs font-semibold text-white focus-visible:outline-2 focus-visible:outline-offset-2" x-text="followed && tripKey(followed.item, followed.direction) === tripKey(item, direction) ? 'Following this trip' : 'Follow trip'"></button>
 </div></template></div>
             </article>
@@ -246,7 +246,7 @@
     <div><p class="text-[11px] text-neutral-500">Estimated arrival</p><p class="text-xs font-medium" x-text="routeDestination(entry.direction)"></p></div>
     <time class="text-2xl font-semibold tracking-tight tabular-nums" x-text="arrivalTime(entry.item, entry.direction) ? formatClock(arrivalTime(entry.item, entry.direction)) : '—'"></time>
   </div>
-  <p class="mt-2 text-[11px] text-neutral-500" role="status" x-text="detailBusy[tripKey(entry.item, entry.direction)] ? 'Checking stop times…' : 'Possible stops · — no time available · position estimated from stop times, not GPS.'"></p>
+  <p class="mt-2 text-[11px] text-neutral-500" role="status" x-show="detailBusy[tripKey(entry.item, entry.direction)]">Checking stop times…</p>
   <button type="button" @click="followTrip(entry.item, entry.direction)" class="mt-3 flex min-h-11 w-full items-center justify-center gap-2 rounded-lg bg-neutral-950 px-3 text-xs font-semibold text-white focus-visible:outline-2 focus-visible:outline-offset-2" x-text="followed && tripKey(followed.item, followed.direction) === tripKey(entry.item, entry.direction) ? 'Following this trip' : 'Follow trip'"></button>
 </div></template>
               </div>
