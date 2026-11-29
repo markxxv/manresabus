@@ -60,6 +60,43 @@
         </div>
       </template>
 
+      <template x-if="followed">
+        <section class="mb-3 rounded-xl bg-white p-3.5 sm:p-5" aria-label="Followed trip">
+          <div class="flex items-center justify-between gap-3">
+            <div>
+              <p class="flex items-center gap-1.5 text-[11px] font-semibold tracking-widest text-neutral-600 uppercase"><span class="size-2 rounded-full bg-green-400"></span> Your trip</p>
+              <p class="mt-1 text-sm font-semibold" x-text="routeTitle(followed.direction)"></p>
+            </div>
+            <button type="button" @click="stopFollowing()" class="min-h-11 rounded-lg bg-neutral-100 px-3 text-xs font-semibold focus-visible:outline-2">Stop following</button>
+          </div>
+          <div class="mt-2 flex items-baseline gap-2"><time class="text-3xl font-semibold tracking-tight tabular-nums" x-text="timeLabel(followed.item)"></time><span class="text-xs text-neutral-500" x-text="tripStatus(followed.item, followed.direction)"></span></div>
+          <div class="mt-3 rounded-lg bg-neutral-50 p-3" aria-label="Route details">
+  <div class="mb-2 flex items-center justify-between gap-2">
+    <span class="text-[11px] font-semibold tracking-widest text-neutral-500 uppercase">Route</span>
+    <span class="flex items-center gap-1.5 text-[11px] text-neutral-600" x-show="routeProgress(followed.item, followed.direction) !== null"><span class="size-2 rounded-full bg-green-400"></span><span x-text="progressLabel(followed.item, followed.direction)"></span></span>
+  </div>
+  <div class="relative">
+    <div class="pointer-events-none absolute top-[20px] bottom-[20px] left-[7px] w-px bg-neutral-200" aria-hidden="true">
+      <div class="absolute left-0 top-0 w-px bg-neutral-900" x-show="routeProgress(followed.item, followed.direction) !== null" :style="{height: (routeProgress(followed.item, followed.direction) ?? 0) * 100 + '%'}"></div>
+      <span class="absolute left-1/2 z-10 size-3.5 -translate-x-1/2 -translate-y-1/2 rounded-full bg-green-400 ring-2 ring-neutral-50 transition-[top] duration-700 motion-reduce:transition-none" x-show="routeProgress(followed.item, followed.direction) !== null" :style="{top: (routeProgress(followed.item, followed.direction) ?? 0) * 100 + '%'}"></span>
+    </div>
+    <template x-for="(stop, index) in detailRows(followed.item, followed.direction)" :key="stop.id">
+      <div class="relative grid h-10 grid-cols-[15px_minmax(0,1fr)_auto] items-center gap-2.5">
+        <span class="z-0 mx-auto size-2 rounded-full ring-2 ring-neutral-50" :class="stop.time ? 'bg-neutral-900' : 'bg-neutral-300'" aria-hidden="true"></span>
+        <span class="min-w-0 truncate text-xs sm:text-sm" :class="index === 0 || index === detailRows(followed.item, followed.direction).length - 1 ? 'font-semibold' : stop.time ? 'text-neutral-700' : 'text-neutral-500'" :title="stop.name" x-text="stop.name"></span>
+        <time class="text-xs font-medium tabular-nums" :class="stop.time ? 'text-neutral-900' : 'text-neutral-400'" x-text="stop.time ? formatClock(stop.time) : '—'"></time>
+      </div>
+    </template>
+  </div>
+  <div class="mt-2 flex items-center justify-between gap-3 rounded-lg bg-white px-3 py-2.5">
+    <div><p class="text-[11px] text-neutral-500">Estimated arrival</p><p class="text-xs font-medium" x-text="routeDestination(followed.direction)"></p></div>
+    <time class="text-2xl font-semibold tracking-tight tabular-nums" x-text="arrivalTime(followed.item, followed.direction) ? formatClock(arrivalTime(followed.item, followed.direction)) : '—'"></time>
+  </div>
+  <p class="mt-2 text-[11px] text-neutral-500" role="status" x-text="detailBusy[tripKey(followed.item, followed.direction)] ? 'Checking stop times…' : 'Possible stops · — no time available · position estimated from stop times, not GPS.'"></p>
+  
+</div>
+        </section>
+      </template>
       <section class="rounded-xl bg-white px-4 py-3.5 sm:px-6 sm:py-5" aria-label="Next departure" :aria-busy="loading && !departures.length">
         <div class="flex items-center justify-between gap-2">
           <h2 class="flex items-center gap-1.5 text-[11px] font-semibold tracking-widest text-neutral-600 uppercase">
@@ -69,6 +106,7 @@
         </div>
         <template x-if="nextDeparture">
           <div class="mt-2">
+            <button type="button" @click="toggleTrip(nextDeparture, direction)" :aria-expanded="isOpen(nextDeparture, direction)" class="block w-full rounded-lg text-left focus-visible:outline-2 focus-visible:outline-offset-2">
             <div class="flex items-center justify-between gap-2">
               <div class="flex min-w-0 items-baseline gap-1.5">
                 <time class="text-5xl font-semibold leading-none tracking-[-0.075em] tabular-nums sm:text-6xl" x-text="timeLabel(nextDeparture)"></time>
@@ -80,9 +118,35 @@
               <p class="min-w-0 text-sm font-medium tracking-tight sm:text-base" x-text="nextDeparture.routeDest || route.to"></p>
               <span class="flex shrink-0 items-center gap-1.5 text-[11px] text-neutral-600">
                 <span class="size-1.5 rounded-full" :class="nextDeparture.online ? 'bg-neutral-950 motion-safe:animate-pulse' : 'bg-green-400'"></span>
-                <span x-text="nextDeparture.online ? 'Live' : 'Scheduled'"></span>
+                <span x-text="nextDeparture.online ? 'Live' : 'Scheduled'"></span><span class="ml-1 text-lg leading-none text-neutral-500" x-text="isOpen(nextDeparture, direction) ? '−' : '+'"></span>
               </span>
             </div>
+            </button>
+            <template x-if="isOpen(nextDeparture, direction)"><div class="mt-3 rounded-lg bg-neutral-50 p-3" aria-label="Route details">
+  <div class="mb-2 flex items-center justify-between gap-2">
+    <span class="text-[11px] font-semibold tracking-widest text-neutral-500 uppercase">Route</span>
+    <span class="flex items-center gap-1.5 text-[11px] text-neutral-600" x-show="routeProgress(nextDeparture, direction) !== null"><span class="size-2 rounded-full bg-green-400"></span><span x-text="progressLabel(nextDeparture, direction)"></span></span>
+  </div>
+  <div class="relative">
+    <div class="pointer-events-none absolute top-[20px] bottom-[20px] left-[7px] w-px bg-neutral-200" aria-hidden="true">
+      <div class="absolute left-0 top-0 w-px bg-neutral-900" x-show="routeProgress(nextDeparture, direction) !== null" :style="{height: (routeProgress(nextDeparture, direction) ?? 0) * 100 + '%'}"></div>
+      <span class="absolute left-1/2 z-10 size-3.5 -translate-x-1/2 -translate-y-1/2 rounded-full bg-green-400 ring-2 ring-neutral-50 transition-[top] duration-700 motion-reduce:transition-none" x-show="routeProgress(nextDeparture, direction) !== null" :style="{top: (routeProgress(nextDeparture, direction) ?? 0) * 100 + '%'}"></span>
+    </div>
+    <template x-for="(stop, index) in detailRows(nextDeparture, direction)" :key="stop.id">
+      <div class="relative grid h-10 grid-cols-[15px_minmax(0,1fr)_auto] items-center gap-2.5">
+        <span class="z-0 mx-auto size-2 rounded-full ring-2 ring-neutral-50" :class="stop.time ? 'bg-neutral-900' : 'bg-neutral-300'" aria-hidden="true"></span>
+        <span class="min-w-0 truncate text-xs sm:text-sm" :class="index === 0 || index === detailRows(nextDeparture, direction).length - 1 ? 'font-semibold' : stop.time ? 'text-neutral-700' : 'text-neutral-500'" :title="stop.name" x-text="stop.name"></span>
+        <time class="text-xs font-medium tabular-nums" :class="stop.time ? 'text-neutral-900' : 'text-neutral-400'" x-text="stop.time ? formatClock(stop.time) : '—'"></time>
+      </div>
+    </template>
+  </div>
+  <div class="mt-2 flex items-center justify-between gap-3 rounded-lg bg-white px-3 py-2.5">
+    <div><p class="text-[11px] text-neutral-500">Estimated arrival</p><p class="text-xs font-medium" x-text="routeDestination(direction)"></p></div>
+    <time class="text-2xl font-semibold tracking-tight tabular-nums" x-text="arrivalTime(nextDeparture, direction) ? formatClock(arrivalTime(nextDeparture, direction)) : '—'"></time>
+  </div>
+  <p class="mt-2 text-[11px] text-neutral-500" role="status" x-text="detailBusy[tripKey(nextDeparture, direction)] ? 'Checking stop times…' : 'Possible stops · — no time available · position estimated from stop times, not GPS.'"></p>
+  <button type="button" @click="followTrip(nextDeparture, direction)" class="mt-3 flex min-h-11 w-full items-center justify-center gap-2 rounded-lg bg-neutral-950 px-3 text-xs font-semibold text-white focus-visible:outline-2 focus-visible:outline-offset-2" x-text="followed && tripKey(followed.item, followed.direction) === tripKey(nextDeparture, direction) ? 'Following this trip' : 'Follow trip'"></button>
+</div></template>
           </div>
         </template>
         <template x-if="!nextDeparture">
@@ -97,7 +161,8 @@
         </div>
         <div class="space-y-1.5">
           <template x-for="(item, index) in departures.slice(1)" :key="(item.GTFSTripId || item.routeId || '') + '-' + index">
-            <article class="grid grid-cols-[4.5rem_minmax(0,1fr)_auto] items-center gap-2.5 rounded-lg bg-white px-3 py-2.5 sm:grid-cols-[6rem_minmax(0,1fr)_auto] sm:gap-4 sm:px-5">
+            <article class="rounded-lg bg-white">
+            <button type="button" @click="toggleTrip(item, direction)" :aria-expanded="isOpen(item, direction)" class="w-full text-left focus-visible:outline-2 focus-visible:outline-offset-2 grid grid-cols-[4.5rem_minmax(0,1fr)_auto] items-center gap-2.5 rounded-lg px-3 py-2.5 sm:grid-cols-[6rem_minmax(0,1fr)_auto] sm:gap-4 sm:px-5">
               <div>
                 <time class="block text-2xl font-semibold leading-none tracking-[-0.045em] tabular-nums sm:text-3xl" x-text="timeLabel(item)"></time>
                 <p class="mt-1 text-[11px] text-neutral-500 tabular-nums" x-text="countdown(item)"></p>
@@ -109,7 +174,33 @@
                   <span x-text="item.online ? 'Live' : 'Scheduled'"></span>
                 </p>
               </div>
-              <span class="rounded-md bg-neutral-100 px-2 py-1.5 text-xs font-bold tabular-nums" x-text="lineLabel(item)"></span>
+              <span class="flex items-center gap-2"><span class="rounded-md bg-neutral-100 px-2 py-1.5 text-xs font-bold tabular-nums" x-text="lineLabel(item)"></span><span class="text-lg leading-none text-neutral-500" x-text="isOpen(item, direction) ? '−' : '+'"></span></span>
+            </button>
+            <div class="px-3 pb-3" x-show="isOpen(item, direction)"><template x-if="isOpen(item, direction)"><div class="mt-3 rounded-lg bg-neutral-50 p-3" aria-label="Route details">
+  <div class="mb-2 flex items-center justify-between gap-2">
+    <span class="text-[11px] font-semibold tracking-widest text-neutral-500 uppercase">Route</span>
+    <span class="flex items-center gap-1.5 text-[11px] text-neutral-600" x-show="routeProgress(item, direction) !== null"><span class="size-2 rounded-full bg-green-400"></span><span x-text="progressLabel(item, direction)"></span></span>
+  </div>
+  <div class="relative">
+    <div class="pointer-events-none absolute top-[20px] bottom-[20px] left-[7px] w-px bg-neutral-200" aria-hidden="true">
+      <div class="absolute left-0 top-0 w-px bg-neutral-900" x-show="routeProgress(item, direction) !== null" :style="{height: (routeProgress(item, direction) ?? 0) * 100 + '%'}"></div>
+      <span class="absolute left-1/2 z-10 size-3.5 -translate-x-1/2 -translate-y-1/2 rounded-full bg-green-400 ring-2 ring-neutral-50 transition-[top] duration-700 motion-reduce:transition-none" x-show="routeProgress(item, direction) !== null" :style="{top: (routeProgress(item, direction) ?? 0) * 100 + '%'}"></span>
+    </div>
+    <template x-for="(stop, index) in detailRows(item, direction)" :key="stop.id">
+      <div class="relative grid h-10 grid-cols-[15px_minmax(0,1fr)_auto] items-center gap-2.5">
+        <span class="z-0 mx-auto size-2 rounded-full ring-2 ring-neutral-50" :class="stop.time ? 'bg-neutral-900' : 'bg-neutral-300'" aria-hidden="true"></span>
+        <span class="min-w-0 truncate text-xs sm:text-sm" :class="index === 0 || index === detailRows(item, direction).length - 1 ? 'font-semibold' : stop.time ? 'text-neutral-700' : 'text-neutral-500'" :title="stop.name" x-text="stop.name"></span>
+        <time class="text-xs font-medium tabular-nums" :class="stop.time ? 'text-neutral-900' : 'text-neutral-400'" x-text="stop.time ? formatClock(stop.time) : '—'"></time>
+      </div>
+    </template>
+  </div>
+  <div class="mt-2 flex items-center justify-between gap-3 rounded-lg bg-white px-3 py-2.5">
+    <div><p class="text-[11px] text-neutral-500">Estimated arrival</p><p class="text-xs font-medium" x-text="routeDestination(direction)"></p></div>
+    <time class="text-2xl font-semibold tracking-tight tabular-nums" x-text="arrivalTime(item, direction) ? formatClock(arrivalTime(item, direction)) : '—'"></time>
+  </div>
+  <p class="mt-2 text-[11px] text-neutral-500" role="status" x-text="detailBusy[tripKey(item, direction)] ? 'Checking stop times…' : 'Possible stops · — no time available · position estimated from stop times, not GPS.'"></p>
+  <button type="button" @click="followTrip(item, direction)" class="mt-3 flex min-h-11 w-full items-center justify-center gap-2 rounded-lg bg-neutral-950 px-3 text-xs font-semibold text-white focus-visible:outline-2 focus-visible:outline-offset-2" x-text="followed && tripKey(followed.item, followed.direction) === tripKey(item, direction) ? 'Following this trip' : 'Follow trip'"></button>
+</div></template></div>
             </article>
           </template>
           <template x-if="loading && !departures.length">
@@ -119,6 +210,52 @@
             <div class="rounded-lg bg-white p-3 text-sm text-neutral-600" x-text="error && !departures.length ? 'Departures could not be loaded.' : 'No additional departures available.'"></div>
           </template>
         </div>
+      </section>
+      <section class="mt-3 rounded-lg bg-white" aria-label="Recent departures">
+        <button type="button" @click="showRecent = !showRecent" :aria-expanded="showRecent" class="flex min-h-11 w-full items-center justify-between px-3 text-xs font-semibold focus-visible:outline-2">
+          <span>Recent departures</span><span class="flex items-center gap-2 text-neutral-500"><span x-text="recentTrips.length || ''"></span><span class="text-lg" x-text="showRecent ? '−' : '+'"></span></span>
+        </button>
+        <template x-if="showRecent">
+          <div class="space-y-2 px-3 pb-3">
+            <template x-for="entry in recentTrips" :key="tripKey(entry.item, entry.direction)">
+              <div class="rounded-lg bg-neutral-50 p-2.5">
+                <button type="button" @click="toggleTrip(entry.item, entry.direction)" :aria-expanded="isOpen(entry.item, entry.direction)" class="flex min-h-11 w-full items-center justify-between gap-2 text-left focus-visible:outline-2">
+                  <time class="text-xl font-semibold tabular-nums" x-text="timeLabel(entry.item)"></time>
+                  <span class="flex-1 text-xs font-medium" x-text="routeTitle(entry.direction)"></span>
+                  <span class="text-lg text-neutral-500" x-text="isOpen(entry.item, entry.direction) ? '−' : '+'"></span>
+                </button>
+                <template x-if="isOpen(entry.item, entry.direction)"><div class="mt-3 rounded-lg bg-neutral-50 p-3" aria-label="Route details">
+  <div class="mb-2 flex items-center justify-between gap-2">
+    <span class="text-[11px] font-semibold tracking-widest text-neutral-500 uppercase">Route</span>
+    <span class="flex items-center gap-1.5 text-[11px] text-neutral-600" x-show="routeProgress(entry.item, entry.direction) !== null"><span class="size-2 rounded-full bg-green-400"></span><span x-text="progressLabel(entry.item, entry.direction)"></span></span>
+  </div>
+  <div class="relative">
+    <div class="pointer-events-none absolute top-[20px] bottom-[20px] left-[7px] w-px bg-neutral-200" aria-hidden="true">
+      <div class="absolute left-0 top-0 w-px bg-neutral-900" x-show="routeProgress(entry.item, entry.direction) !== null" :style="{height: (routeProgress(entry.item, entry.direction) ?? 0) * 100 + '%'}"></div>
+      <span class="absolute left-1/2 z-10 size-3.5 -translate-x-1/2 -translate-y-1/2 rounded-full bg-green-400 ring-2 ring-neutral-50 transition-[top] duration-700 motion-reduce:transition-none" x-show="routeProgress(entry.item, entry.direction) !== null" :style="{top: (routeProgress(entry.item, entry.direction) ?? 0) * 100 + '%'}"></span>
+    </div>
+    <template x-for="(stop, index) in detailRows(entry.item, entry.direction)" :key="stop.id">
+      <div class="relative grid h-10 grid-cols-[15px_minmax(0,1fr)_auto] items-center gap-2.5">
+        <span class="z-0 mx-auto size-2 rounded-full ring-2 ring-neutral-50" :class="stop.time ? 'bg-neutral-900' : 'bg-neutral-300'" aria-hidden="true"></span>
+        <span class="min-w-0 truncate text-xs sm:text-sm" :class="index === 0 || index === detailRows(entry.item, entry.direction).length - 1 ? 'font-semibold' : stop.time ? 'text-neutral-700' : 'text-neutral-500'" :title="stop.name" x-text="stop.name"></span>
+        <time class="text-xs font-medium tabular-nums" :class="stop.time ? 'text-neutral-900' : 'text-neutral-400'" x-text="stop.time ? formatClock(stop.time) : '—'"></time>
+      </div>
+    </template>
+  </div>
+  <div class="mt-2 flex items-center justify-between gap-3 rounded-lg bg-white px-3 py-2.5">
+    <div><p class="text-[11px] text-neutral-500">Estimated arrival</p><p class="text-xs font-medium" x-text="routeDestination(entry.direction)"></p></div>
+    <time class="text-2xl font-semibold tracking-tight tabular-nums" x-text="arrivalTime(entry.item, entry.direction) ? formatClock(arrivalTime(entry.item, entry.direction)) : '—'"></time>
+  </div>
+  <p class="mt-2 text-[11px] text-neutral-500" role="status" x-text="detailBusy[tripKey(entry.item, entry.direction)] ? 'Checking stop times…' : 'Possible stops · — no time available · position estimated from stop times, not GPS.'"></p>
+  <button type="button" @click="followTrip(entry.item, entry.direction)" class="mt-3 flex min-h-11 w-full items-center justify-center gap-2 rounded-lg bg-neutral-950 px-3 text-xs font-semibold text-white focus-visible:outline-2 focus-visible:outline-offset-2" x-text="followed && tripKey(followed.item, followed.direction) === tripKey(entry.item, entry.direction) ? 'Following this trip' : 'Follow trip'"></button>
+</div></template>
+              </div>
+            </template>
+            <p class="text-xs text-neutral-500" x-show="!recentTrips.length">Previously seen trips appear here after departure.</p>
+            <button type="button" @click="findUnderway()" :disabled="finding" class="flex min-h-11 w-full items-center justify-center rounded-lg bg-neutral-950 px-3 text-xs font-semibold text-white disabled:opacity-50" x-text="finding ? 'Checking stops…' : 'Find trips in progress'"></button>
+            <p class="text-[11px] text-neutral-500" x-show="discoveryMessage" x-text="discoveryMessage"></p>
+          </div>
+        </template>
       </section>
       <a href="https://catalunya.monbus.es/wp-content/uploads/2026/01/H_A3_Manresa-Barcelona_12012026.pdf" target="_blank" rel="noopener noreferrer" class="mt-3 flex min-h-11 items-center justify-between gap-3 rounded-lg bg-neutral-200/70 px-3 text-xs font-semibold text-neutral-800 transition hover:bg-neutral-200 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-black">
         <span class="flex items-center gap-2"><i data-lucide="calendar-days" class="size-4" aria-hidden="true"></i> Full timetable</span>
@@ -139,6 +276,35 @@
         'manresa-barcelona': { id: '621', to: 'Barcelona', stop: 'Manresa — Estació d’autobusos' },
         'barcelona-manresa': { id: '99901', to: 'Manresa', stop: 'Barcelona — Gran Via de les Corts, 618' }
       };
+      const stopLists = {
+        'manresa-barcelona': [
+          ['621','Manresa · Estació d’autobusos'],['14613','Manresa · Plaça Valldaura'],['8605','Hospital Sant Joan de Déu'],['MB0514','Castellgalí · La Fàbrica'],['4710','Sant Vicenç de Castellet'],['15741','Monistrol · Parc de l’Alvèrnia'],['14621','Monistrol · Can Gomis'],['15743','Olesa · Els Closos'],['15739','Olesa · Plaça Catalunya'],['12981','Barcelona · Zona Universitària'],['12979','Barcelona · Palau Reial'],['10501','Barcelona · Maria Cristina'],['000168','Barcelona · Francesc Macià'],['15745','Barcelona · Muntaner / Còrsega'],['99901','Barcelona · Gran Via, 618']
+        ],
+        'barcelona-manresa': [
+          ['99901','Barcelona · Gran Via, 618'],['15800','Barcelona · Còrsega, 167'],['100455','Barcelona · Maria Cristina'],['105349','Barcelona · Palau Reial'],['105350','Barcelona · Zona Universitària'],['13528','Olesa · Plaça de l’Oli'],['15743','Olesa · Els Closos'],['14622','Monistrol · Can Gomis'],['15740','Monistrol · Pont Gòtic'],['4710','Sant Vicenç de Castellet'],['MB0513','Castellgalí · La Fàbrica'],['8605','Hospital Sant Joan de Déu'],['14614','Manresa · Plaça Valldaura'],['621','Manresa · Estació d’autobusos']
+        ]
+      };
+      const storeKey = 'manresabus.trips.v1';
+      const maxHistory = 4 * 3600000;
+      const readStore = () => { try { return JSON.parse(localStorage.getItem(storeKey) || '{}') || {}; } catch { return {}; } };
+      const stopCache = new Map();
+      async function stopDepartures(id) {
+        const cached = stopCache.get(id);
+        if (cached && Date.now() - cached.at < 45000) return cached.promise;
+        const promise = (async () => {
+          const abort = new AbortController();
+          const timer = setTimeout(() => abort.abort(), 12000);
+          try {
+            const response = await fetch('https://servicesdkr.mybusmanage.com/monbus/' + id, {signal:abort.signal,cache:'no-store'});
+            if (!response.ok) throw Error('HTTP ' + response.status);
+            const data = await response.json();
+            const at = Date.now();
+            return (Array.isArray(data.departureTimes) ? data.departureTimes : []).filter(item => item && item.GTFSTripId && item.departureTime !== null && Number.isFinite(Number(item.departureTime))).map(item => ({...item, _at: at + Number(item.departureTime) * 1000}));
+          } finally { clearTimeout(timer); }
+        })().catch(() => {stopCache.delete(id); return [];});
+        stopCache.set(id,{at:Date.now(),promise});
+        return promise;
+      }
       return {
         direction: 'manresa-barcelona',
         departures: [],
@@ -146,11 +312,25 @@
         error: false,
         lastUpdated: null,
         now: new Date(),
+        followed: null,
+        history: {},
+        details: {},
+        detailBusy: {},
+        opened: null,
+        showRecent: false,
+        finding: false,
+        discoveryMessage: "",
         get route() { return routes[this.direction]; },
         get nextDeparture() { return this.departures[0] || null; },
         init() {
+          const saved = readStore();
+          this.history = saved.history || {};
+          this.details = saved.details || {};
+          this.followed = saved.followed && Date.now() - saved.followed.item._at < 12 * 3600000 ? saved.followed : null;
+          this.pruneHistory();
           this.fetchData();
-          refreshTimer = setInterval(() => { if (!this.loading) this.fetchData(); }, 60000);
+          if (this.followed) this.loadDetails(this.followed.item, this.followed.direction);
+          refreshTimer = setInterval(() => { if (!this.loading) this.fetchData(); this.refreshDetails(); }, 60000);
           clockTimer = setInterval(() => { this.now = new Date(); }, 1000);
         },
         destroy() {
@@ -162,6 +342,8 @@
         changeDirection(direction) {
           if (direction === this.direction || !routes[direction]) return;
           this.direction = direction;
+          this.opened = null;
+          this.discoveryMessage = "";
           this.departures = [];
           this.lastUpdated = null;
           return this.fetchData();
@@ -183,7 +365,9 @@
               if (!data || typeof data !== 'object' || Array.isArray(data) || Object.keys(data).length !== 0) throw new Error('Unexpected API response');
               this.departures = [];
             } else {
-              this.departures = data.departureTimes.filter(item => item && Number.isFinite(Number(item.departureTime)) && item.roundedDepartureTime).sort((a, b) => Number(a.departureTime) - Number(b.departureTime));
+              const at = Date.now();
+              this.departures = data.departureTimes.filter(item => item && Number.isFinite(Number(item.departureTime)) && item.roundedDepartureTime).sort((a, b) => Number(a.departureTime) - Number(b.departureTime)).map(item => ({...item, _at: at + Number(item.departureTime) * 1000}));
+              this.rememberTrips(this.departures, this.direction);
             }
             this.lastUpdated = new Date();
             this.now = new Date();
@@ -195,6 +379,135 @@
             clearTimeout(timeout);
             if (id === requestId) this.loading = false;
           }
+        },
+        tripKey(item, direction) { return direction + ':' + (item.GTFSTripId || (item.routeId + ':' + item.theoricTime)); },
+        routeDestination(direction) { return routes[direction].to; },
+        routeTitle(direction) { return direction === 'manresa-barcelona' ? 'Manresa → Barcelona' : 'Barcelona → Manresa'; },
+        isOpen(item, direction) { return !!this.opened && this.opened.key === this.tripKey(item, direction); },
+        toggleTrip(item, direction) {
+          const key = this.tripKey(item, direction);
+          if (this.opened?.key === key) {this.opened = null; return;}
+          this.opened = {key,item:{...item},direction};
+          this.loadDetails(item,direction);
+        },
+        followTrip(item, direction) {
+          this.followed = {item:{...item},direction};
+          this.opened = null;
+          this.persistTrips();
+          this.loadDetails(item,direction);
+        },
+        stopFollowing() { this.followed = null; this.persistTrips(); },
+        persistTrips() {
+          try { localStorage.setItem(storeKey, JSON.stringify({history:this.history,details:this.details,followed:this.followed})); } catch {}
+        },
+        pruneHistory() {
+          const now = Date.now();
+          for (const [key,entry] of Object.entries(this.history)) {
+            if (!entry?.item?._at || now - entry.item._at > maxHistory) {
+              delete this.history[key];
+              if (this.followed && this.tripKey(this.followed.item,this.followed.direction) === key) continue;
+              delete this.details[key];
+            }
+          }
+        },
+        rememberTrips(items, direction) {
+          for (const item of items) {
+            if (!item.GTFSTripId) continue;
+            const key = this.tripKey(item,direction);
+            this.history[key] = {item:{...item},direction};
+            if (this.followed && this.tripKey(this.followed.item,this.followed.direction) === key) this.followed.item = {...item};
+            if (this.opened?.key === key) this.opened.item = {...item};
+          }
+          this.pruneHistory();
+          this.persistTrips();
+        },
+        get recentTrips() {
+          const now = this.now.getTime();
+          const active = new Set(this.departures.map(item => this.tripKey(item,this.direction)));
+          return Object.values(this.history).filter(entry => entry.direction === this.direction && entry.item._at < now && now - entry.item._at < maxHistory && !active.has(this.tripKey(entry.item,entry.direction)) && (!this.followed || this.tripKey(this.followed.item,this.followed.direction) !== this.tripKey(entry.item,entry.direction))).sort((a,b) => b.item._at-a.item._at);
+        },
+        async refreshDetails() {
+          if (this.followed) this.loadDetails(this.followed.item,this.followed.direction);
+          if (this.opened) this.loadDetails(this.opened.item,this.opened.direction);
+        },
+        async loadDetails(item,direction) {
+          const key = this.tripKey(item,direction);
+          if (this.detailBusy[key] || !item.GTFSTripId) return;
+          this.detailBusy[key] = true;
+          try {
+            const stops = stopLists[direction];
+            const results = await Promise.all(stops.slice(1).map(async ([id]) => {
+              const trips = await stopDepartures(id);
+              return [id,trips.find(trip => String(trip.GTFSTripId) === String(item.GTFSTripId))];
+            }));
+            const times = {...(this.details[key] || {})};
+            for (const [id,match] of results) if (match && Number.isFinite(match._at) && match._at >= item._at - 120000) times[id] = match._at;
+            this.details[key] = times;
+            this.persistTrips();
+          } finally { delete this.detailBusy[key]; }
+        },
+        detailRows(item,direction) {
+          const times = this.details[this.tripKey(item,direction)] || {};
+          return stopLists[direction].map(([id,name],index) => ({id,name,time:index===0 ? item._at : times[id] || null}));
+        },
+        arrivalTime(item,direction) {
+          const rows = this.detailRows(item,direction);
+          const expected = String(item.routeDest || '').toLowerCase();
+          const terminal = direction === 'manresa-barcelona' ? /gran via/.test(expected) : /manresa/.test(expected);
+          return terminal ? rows[rows.length-1].time : null;
+        },
+        routeProgress(item,direction) {
+          const rows = this.detailRows(item,direction), now = this.now.getTime();
+          const known = rows.map((row,index)=>({...row,index})).filter(row=>Number.isFinite(row.time));
+          if (!known.length) return null;
+          if (now <= known[0].time) return 0;
+          for (let i=1;i<known.length;i++) {
+            const prev=known[i-1],next=known[i];
+            if (next.time <= prev.time) continue;
+            if (now >= prev.time && now <= next.time) return (prev.index+(next.index-prev.index)*(now-prev.time)/(next.time-prev.time))/(rows.length-1);
+          }
+          return this.arrivalTime(item,direction) && now >= this.arrivalTime(item,direction) ? 1 : null;
+        },
+        progressLabel(item,direction) {
+          if (this.now.getTime() < item._at) return 'Awaiting departure';
+          const arrival = this.arrivalTime(item,direction);
+          return arrival && this.now.getTime() >= arrival ? 'Estimated arrival reached' : 'Estimated position';
+        },
+        tripStatus(item,direction) {
+          const arrival=this.arrivalTime(item,direction);
+          if (arrival && this.now.getTime() >= arrival) return 'Estimated arrival reached';
+          return this.now.getTime() < item._at ? 'Scheduled departure' : 'Departure time passed';
+        },
+        async findUnderway() {
+          if (this.finding) return;
+          this.finding=true;
+          this.discoveryMessage='';
+          const direction=this.direction;
+          try {
+            const stops=stopLists[direction];
+            const results=await Promise.all(stops.slice(1).map(async ([id])=>[id,await stopDepartures(id)]));
+            const now=Date.now();
+            const localParts=new Intl.DateTimeFormat('en-GB',{timeZone:'Europe/Madrid',hour:'2-digit',minute:'2-digit',second:'2-digit',hourCycle:'h23'}).formatToParts(new Date(now));
+            const part=type=>Number(localParts.find(p=>p.type===type)?.value || 0);
+            const localSeconds=part('hour')*3600+part('minute')*60+part('second');
+            const candidates={};
+            for(const [id,trips] of results) for(const trip of trips) {
+              const desc=String(trip.routeDescr || '').trim().toLowerCase();
+              const destination=String(trip.routeDest || '').toLowerCase();
+              const correct=direction==='manresa-barcelona' ? desc.startsWith('manresa') && /gran via|barcelona/.test(destination) : desc.startsWith('barcelona') && /manresa/.test(destination);
+              const start=Number(trip.tripStart);
+              if(!correct || trip.tripStart===null || trip.tripStart==='' || !Number.isFinite(start) || start<0 || start>=172800 || trip._at<now) continue;
+              let elapsed=localSeconds-(start%86400); if(elapsed<0) elapsed+=86400;
+              if(elapsed<=0 || elapsed>maxHistory/1000) continue;
+              const key=this.tripKey(trip,direction);
+              const origin=this.history[key]?.item || {...trip,_at:now-elapsed*1000,roundedDepartureTime:String(Math.floor((start%86400)/3600)).padStart(2,'0')+':'+String(Math.floor(start%3600/60)).padStart(2,'0'),_discovered:true};
+              if(origin._at>=now) continue;
+              candidates[key]=origin;
+              this.details[key]={...(this.details[key]||{}),[id]:trip._at};
+            }
+            this.rememberTrips(Object.values(candidates),direction);
+            if(this.direction===direction) this.discoveryMessage=Object.keys(candidates).length ? 'Trips found from downstream stop predictions. Departure may be estimated.' : 'No matching trips found at downstream stops.';
+          } finally {this.finding=false;}
         },
         formatClock(value) { return clock.format(value); },
         formatDate(value) { return date.format(value); },
