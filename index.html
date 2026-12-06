@@ -6,14 +6,17 @@
   <meta name="theme-color" content="#0a0a0a">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-  <meta name="description" content="Upcoming MonBus departures between Manresa and Barcelona.">
-  <title>Manresa Bus — Departures</title>
+  <meta name="description" content="Upcoming MonBus and FGC departures between Manresa and Barcelona.">
+  <title>Manresa — Departures</title>
   <script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4"></script>
   <script defer src="https://cdn.jsdelivr.net/npm/alpinejs@3.14.9/dist/cdn.min.js"></script>
   <script defer src="https://cdn.jsdelivr.net/npm/lucide@0.468.0/dist/umd/lucide.min.js"></script>
+  <style>[x-cloak]{display:none!important}</style>
+  <script defer src="./fgc.js"></script>
 </head>
 <body class="min-h-dvh bg-neutral-950 font-sans text-neutral-950 antialiased selection:bg-neutral-900 selection:text-white">
-  <div x-data="busApp()" class="min-h-dvh bg-[#f4f4f4]">
+  <div x-data="{tab:'bus',init(){try{this.tab=localStorage.getItem('manresabus.tab')==='fgc'?'fgc':'bus'}catch{}},switchTab(value){this.tab=value;try{localStorage.setItem('manresabus.tab',value)}catch{};window.scrollTo(0,0)}}" class="pb-[calc(72px+env(safe-area-inset-bottom))] bg-[#f4f4f4]">
+  <div x-data="busApp()" x-show="tab === 'bus'" class="min-h-dvh bg-[#f4f4f4]">
     <header class="bg-neutral-950 pt-[env(safe-area-inset-top)] text-white">
       <div class="mx-auto max-w-3xl px-4 pt-3 pb-3 sm:px-8 sm:pt-5 sm:pb-5">
         <div class="mb-3 flex items-center justify-between gap-3">
@@ -261,6 +264,75 @@
       </section>
     </main>
   </div>
+  <div x-cloak x-show="tab === 'fgc'" x-data="fgcApp()" x-effect="if (tab === 'fgc') ensure()" class="min-h-dvh bg-[#f4f4f4]">
+    <header class="bg-neutral-950 pt-[env(safe-area-inset-top)] text-white">
+      <div class="mx-auto max-w-3xl px-4 pt-3 pb-3 sm:px-8 sm:pt-5 sm:pb-5">
+        <div class="mb-3 flex items-center justify-between gap-3">
+          <div class="flex items-center gap-2.5"><i data-lucide="train-front" class="size-5"></i><h1 class="text-lg font-semibold tracking-tight">FGC departures</h1></div>
+          <div class="flex items-center gap-2"><span class="text-[11px] font-medium text-neutral-400" role="status" x-text="sourceStatus"></span><button type="button" aria-label="Refresh timetable" @click="load()" :disabled="loading" class="grid size-11 place-items-center rounded-full bg-white/10 disabled:opacity-50"><span :class="loading ? 'motion-safe:animate-spin' : ''"><i data-lucide="refresh-cw" class="size-4"></i></span></button></div>
+        </div>
+        <div class="grid grid-cols-2 gap-1 rounded-xl bg-neutral-800 p-1" role="group" aria-label="Travel direction">
+          <button type="button" @click="changeDirection('manresa-barcelona')" :aria-pressed="direction === 'manresa-barcelona'" :class="direction === 'manresa-barcelona' ? 'bg-white text-black shadow-sm' : 'text-white'" class="flex min-h-14 items-center justify-between rounded-lg px-3 py-2 text-left"><span><span class="block text-[11px] font-medium opacity-70">Manresa</span><span class="block text-[15px] font-semibold tracking-tight">Barcelona</span></span><i data-lucide="arrow-up-right" class="size-4 shrink-0"></i></button>
+          <button type="button" @click="changeDirection('barcelona-manresa')" :aria-pressed="direction === 'barcelona-manresa'" :class="direction === 'barcelona-manresa' ? 'bg-white text-black shadow-sm' : 'text-white'" class="flex min-h-14 items-center justify-between rounded-lg px-3 py-2 text-left"><span><span class="block text-[11px] font-medium opacity-70">Barcelona</span><span class="block text-[15px] font-semibold tracking-tight">Manresa</span></span><i data-lucide="arrow-up-right" class="size-4 shrink-0"></i></button>
+        </div>
+        <div class="mt-2.5 flex items-center justify-between gap-2 text-xs text-neutral-300">
+          <span class="flex min-w-0 items-center gap-1.5"><i data-lucide="map-pin" class="size-3.5 shrink-0"></i><span x-text="origin"></span></span>
+          <label class="shrink-0"><span class="sr-only">Service date</span><select :value="day" @change="changeDate($event.target.value)" class="rounded-md bg-neutral-800 py-1.5 pl-2 pr-1 text-xs font-medium text-white"><template x-for="d in dateOptions" :key="d"><option :value="d" x-text="dateLabel(d)" :selected="d===day"></option></template></select></label>
+        </div>
+      </div>
+    </header>
+    <main class="mx-auto max-w-3xl space-y-3 px-4 py-3 sm:px-8 sm:py-5">
+      <template x-if="!hasDay"><section class="rounded-xl bg-white p-4 text-sm text-neutral-600"><p class="font-semibold text-neutral-950" x-text="loading ? 'Loading timetable…' : 'Timetable unavailable for this date'"></p><p class="mt-1 text-xs" x-show="!loading">The official FGC schedule has not been downloaded for this date.</p><button x-show="!loading" @click="load()" class="mt-3 min-h-11 rounded-lg bg-neutral-950 px-4 text-xs font-semibold text-white">Retry</button><a x-show="!loading" class="ml-3 text-xs underline" href="https://www.fgc.cat/en/lines-and-schedule/">FGC timetable</a></section></template>
+      <template x-if="error && hasDay"><p role="status" class="rounded-lg bg-white p-3 text-xs text-neutral-600">Showing the last downloaded timetable.</p></template>
+      <template x-if="hasDay && !upcoming.length && !active.length"><section class="rounded-xl bg-white p-4"><h2 class="text-sm font-semibold">No more departures</h2><button x-show="day===today" @click="changeDate(fgcShift(today,1))" class="mt-2 rounded-lg bg-neutral-950 px-3 py-2.5 text-xs font-semibold text-white">Tomorrow</button></section></template>
+      <template x-for="section in sections" :key="section.id">
+        <section :aria-label="section.title">
+          <h2 class="mb-2 flex items-center gap-1.5 px-1 text-[11px] font-semibold tracking-widest text-neutral-600 uppercase" x-text="section.title"></h2>
+          <div class="space-y-1.5">
+            <template x-for="trip in section.trips" :key="trip.id">
+              <article class="rounded-xl bg-white">
+                <button type="button" @click="toggle(trip)" :aria-expanded="opened===trip.id" class="block w-full rounded-xl text-left focus-visible:outline-2 focus-visible:outline-offset-2" :class="section.id==='next'?'px-4 py-3.5 sm:px-6':'px-3 py-2.5 sm:px-5'">
+                  <div class="flex items-center justify-between gap-2">
+                    <div class="flex items-baseline gap-2"><time class="font-semibold leading-none tracking-[-0.06em] tabular-nums" :class="section.id==='next'?'text-5xl sm:text-6xl':'text-2xl sm:text-3xl'" x-text="time(trip.stops[0][2])"></time><span class="text-xs text-neutral-500 tabular-nums">→ <span x-text="time(trip.stops.at(-1)[1])"></span></span></div>
+                    <div class="flex shrink-0 items-center gap-2"><span class="rounded-md bg-neutral-100 px-2 py-1 text-xs font-bold" x-text="trip.line"></span><span class="text-lg text-neutral-500" x-text="opened===trip.id?'−':'+'"></span></div>
+                  </div>
+                  <div class="mt-2 flex items-center justify-between gap-2">
+                    <p class="min-w-0 text-xs font-medium sm:text-sm" x-text="destination"></p>
+                    <span class="flex min-w-0 items-center gap-1.5 text-right text-[11px] font-medium text-neutral-600"><span class="size-2 shrink-0 rounded-full" :class="trip.arrival<=current?'bg-neutral-300':'bg-green-400'"></span><span x-text="status(trip)"></span></span>
+                  </div>
+                </button>
+                <template x-if="opened===trip.id">
+                  <div class="mx-3 mb-3 rounded-lg bg-neutral-50 p-3">
+                    <div class="mb-2 flex items-center justify-between gap-2"><span class="text-[11px] font-semibold tracking-widest text-neutral-500 uppercase">Route</span><span class="text-[11px] text-neutral-500">Estimated · timetable</span></div>
+                    <div class="relative">
+                      <div class="pointer-events-none absolute top-5 bottom-5 left-[7px] w-px bg-neutral-200" aria-hidden="true"><div class="absolute left-0 top-0 w-px bg-neutral-900" :style="{height:position(trip).progress*100+'%'}"></div><span class="absolute left-1/2 z-10 size-3.5 -translate-x-1/2 -translate-y-1/2 rounded-full bg-green-400 ring-2 ring-neutral-50 transition-[top] duration-700 motion-reduce:transition-none" :style="{top:position(trip).progress*100+'%'}"></span></div>
+                      <template x-for="(stop,index) in trip.stops" :key="index">
+                        <div class="relative grid h-10 grid-cols-[15px_minmax(0,1fr)_auto] items-center gap-2.5">
+                          <span class="z-0 mx-auto size-2 rounded-full ring-2 ring-neutral-50" :class="index/(trip.stops.length-1)<=position(trip).progress?'bg-neutral-900':'bg-neutral-300'"></span>
+                          <span class="truncate text-xs sm:text-sm" :class="index===0||index===trip.stops.length-1||isActive(trip)&&index===position(trip).next?'font-semibold text-neutral-950':'text-neutral-600'" :title="stop[0]" x-text="stop[0]"></span>
+                          <time class="text-xs font-medium tabular-nums" x-text="time(index===0?stop[2]:stop[1])"></time>
+                        </div>
+                      </template>
+                    </div>
+                    <div class="mt-2 flex items-center justify-between rounded-lg bg-white px-3 py-2.5"><div><p class="text-[11px] text-neutral-500">Scheduled arrival</p><p class="text-xs font-medium" x-text="destination"></p></div><time class="text-2xl font-semibold tracking-tight tabular-nums" x-text="time(trip.stops.at(-1)[1])"></time></div>
+                  </div>
+                </template>
+              </article>
+            </template>
+          </div>
+          <button x-show="section.id==='upcoming' && upcoming.length>3" type="button" @click="expanded=!expanded" class="mt-2 min-h-11 w-full rounded-lg bg-white text-xs font-semibold" x-text="expanded?'Show less':'Load more'"></button>
+        </section>
+      </template>
+      <button x-show="past.length>0" type="button" @click="showPast=!showPast" :aria-expanded="showPast" class="min-h-11 w-full rounded-lg bg-white text-xs font-semibold" x-text="showPast?'Hide earlier departures':'Earlier departures · '+past.length"></button>
+    </main>
+  </div>
+  <nav class="fixed inset-x-0 bottom-0 z-50 bg-white shadow-[0_-4px_24px_rgba(0,0,0,0.06)] pb-[env(safe-area-inset-bottom)]" aria-label="Transport">
+    <div class="mx-auto grid max-w-3xl grid-cols-2 px-4">
+      <button type="button" @click="switchTab('bus')" :aria-current="tab==='bus'?'page':null" :class="tab==='bus'?'text-neutral-950':'text-neutral-400'" class="flex min-h-[60px] flex-col items-center justify-center gap-1 text-[11px] font-semibold"><span class="grid h-8 w-14 place-items-center rounded-full" :class="tab==='bus'?'bg-neutral-950 text-white':''"><i data-lucide="bus-front" class="size-5"></i></span>Bus</button>
+      <button type="button" @click="switchTab('fgc')" :aria-current="tab==='fgc'?'page':null" :class="tab==='fgc'?'text-neutral-950':'text-neutral-400'" class="flex min-h-[60px] flex-col items-center justify-center gap-1 text-[11px] font-semibold"><span class="grid h-8 w-14 place-items-center rounded-full" :class="tab==='fgc'?'bg-neutral-950 text-white':''"><i data-lucide="train-front" class="size-5"></i></span>FGC</button>
+    </div>
+  </nav>
+</div>
   <noscript><p class="p-4 text-center text-sm">Enable JavaScript to see the timetable, or <a class="underline" href="https://catalunya.monbus.es/tempsreal/manresa-barcelona/">visit MonBus</a>.</p></noscript>
   <script>
     function busApp() {
