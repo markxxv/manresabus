@@ -9,14 +9,14 @@
   <meta name="description" content="Upcoming MonBus and FGC departures between Manresa and Barcelona.">
   <title>Manresa — Departures</title>
   <script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4"></script>
+  <script defer src="./fgc.js"></script>
   <script defer src="https://cdn.jsdelivr.net/npm/alpinejs@3.14.9/dist/cdn.min.js"></script>
   <script defer src="https://cdn.jsdelivr.net/npm/lucide@0.468.0/dist/umd/lucide.min.js"></script>
   <style>[x-cloak]{display:none!important}</style>
-  <script defer src="./fgc.js"></script>
 </head>
 <body class="min-h-dvh bg-neutral-950 font-sans text-neutral-950 antialiased selection:bg-neutral-900 selection:text-white">
   <div x-data="{tab:'bus',init(){try{this.tab=localStorage.getItem('manresabus.tab')==='fgc'?'fgc':'bus'}catch{}},switchTab(value){this.tab=value;try{localStorage.setItem('manresabus.tab',value)}catch{};window.scrollTo(0,0)}}" class="pb-[calc(72px+env(safe-area-inset-bottom))] bg-[#f4f4f4]">
-  <div x-data="busApp()" x-show="tab === 'bus'" class="min-h-dvh bg-[#f4f4f4]">
+  <div x-cloak x-data="busApp()" x-show="tab === 'bus'" class="min-h-dvh bg-[#f4f4f4]">
     <header class="bg-neutral-950 pt-[env(safe-area-inset-top)] text-white">
       <div class="mx-auto max-w-3xl px-4 pt-3 pb-3 sm:px-8 sm:pt-5 sm:pb-5">
         <div class="mb-3 flex items-center justify-between gap-3">
