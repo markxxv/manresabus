@@ -22,8 +22,10 @@ function fgcPosition(stops,seconds) {
   }
   return {progress:1,label:'Scheduled arrival reached',next:end};
 }
-function fgcApp(){
-  const storage='manresabus.fgc.v1';
+function fgcApp(provider='fgc'){
+  const renfe=provider==='renfe';
+  const file=renfe?'renfe-timetable.json':'fgc-timetable.json';
+  const storage='manresabus.'+provider+'.v1';
   let timer,refreshTimer;
   function valid(data){return data?.version===1 && Array.isArray(data.trips) && data.days && typeof data.generatedAt==='string';}
   async function get(url){
@@ -31,6 +33,7 @@ function fgcApp(){
     try{const response=await fetch(url,{cache:'no-store',signal:c.signal});if(!response.ok)throw Error('HTTP '+response.status);const data=await response.json();if(!valid(data))throw Error('Invalid timetable');return data;}finally{clearTimeout(t);}
   }
   return {
+    operator:renfe?'Renfe':'FGC',officialUrl:renfe?'https://rodalies.gencat.cat/en/horaris/':'https://www.fgc.cat/en/lines-and-schedule/',
     direction:'manresa-barcelona',selectedDate:'',now:new Date(),data:null,loading:false,error:false,started:false,opened:null,expanded:false,showPast:false,
     init(){
       try{const cached=JSON.parse(localStorage.getItem(storage)||'null');if(valid(cached))this.data=cached;}catch{}
@@ -44,8 +47,8 @@ function fgcApp(){
       this.loading=true;this.error=false;
       try{
         const results=await Promise.allSettled([
-          get('./fgc-timetable.json'),
-          get('https://raw.githubusercontent.com/markxxv/manresabus/main/fgc-timetable.json')
+          get('./'+file),
+          get('https://raw.githubusercontent.com/markxxv/manresabus/main/'+file)
         ]);
         const candidates=results.filter(r=>r.status==='fulfilled').map(r=>r.value);
         if(this.data)candidates.push(this.data);
@@ -60,8 +63,8 @@ function fgcApp(){
     dateLabel(day){if(day===this.today)return 'Today';if(day===fgcShift(this.today,1))return 'Tomorrow';return new Intl.DateTimeFormat('en-GB',{weekday:'short',day:'numeric',month:'short',timeZone:'UTC'}).format(new Date(day+'T12:00:00Z'));},
     changeDirection(direction){this.direction=direction;this.opened=null;this.expanded=false;this.showPast=false;},
     changeDate(day){this.selectedDate=day===this.today?'':day;this.opened=null;this.expanded=false;this.showPast=false;},
-    get origin(){return this.direction==='manresa-barcelona'?'Manresa-Baixador':'Barcelona · Plaça Espanya';},
-    get destination(){return this.direction==='manresa-barcelona'?'Barcelona · Plaça Espanya':'Manresa-Baixador';},
+    get origin(){return this.direction==='manresa-barcelona'?(renfe?'Manresa':'Manresa-Baixador'):(renfe?'Barcelona · Sants':'Barcelona · Plaça Espanya');},
+    get destination(){return this.direction==='manresa-barcelona'?(renfe?'Barcelona · Sants':'Barcelona · Plaça Espanya'):(renfe?'Manresa':'Manresa-Baixador');},
     get hasDay(){return Array.isArray(this.data?.days?.[this.day]);},
     tripsFor(day){
       const ids=this.data?.days?.[day]||[];

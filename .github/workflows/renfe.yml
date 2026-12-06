@@ -1,0 +1,43 @@
+name: Refresh Renfe timetable
+on:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/renfe.yml'
+      - 'scripts/fgc.py'
+      - 'scripts/test_renfe.py'
+      - 'fgc.js'
+  schedule:
+    - cron: '37 3 * * *'
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency:
+  group: renfe-timetable
+  cancel-in-progress: false
+jobs:
+  refresh:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python scripts/test_fgc.py
+      - run: python scripts/test_renfe.py
+      - run: node --test scripts/test_fgc.cjs
+      - run: python scripts/fgc.py --provider renfe
+      - name: Publish timetable
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add renfe-timetable.json
+          git diff --cached --quiet && exit 0
+          git commit -m "Refresh official Renfe timetable"
+          for attempt in 1 2 3; do
+            git pull --rebase origin main && git push origin main && exit 0
+            sleep 3
+          done
+          exit 1

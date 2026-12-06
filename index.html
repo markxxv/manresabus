@@ -6,7 +6,7 @@
   <meta name="theme-color" content="#0a0a0a">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-  <meta name="description" content="Upcoming MonBus and FGC departures between Manresa and Barcelona.">
+  <meta name="description" content="Upcoming MonBus, FGC and Renfe departures between Manresa and Barcelona.">
   <title>Manresa — Departures</title>
   <script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4"></script>
   <script defer src="./fgc.js"></script>
@@ -15,7 +15,7 @@
   <style>[x-cloak]{display:none!important}</style>
 </head>
 <body class="min-h-dvh bg-neutral-950 font-sans text-neutral-950 antialiased selection:bg-neutral-900 selection:text-white">
-  <div x-data="{tab:'bus',init(){try{this.tab=localStorage.getItem('manresabus.tab')==='fgc'?'fgc':'bus'}catch{}},switchTab(value){this.tab=value;try{localStorage.setItem('manresabus.tab',value)}catch{};window.scrollTo(0,0)}}" class="pb-[calc(72px+env(safe-area-inset-bottom))] bg-[#f4f4f4]">
+  <div x-data="{tab:'bus',init(){try{const saved=localStorage.getItem('manresabus.tab');this.tab=['bus','fgc','renfe'].includes(saved)?saved:'bus'}catch{}},switchTab(value){this.tab=value;try{localStorage.setItem('manresabus.tab',value)}catch{};window.scrollTo(0,0)}}" class="pb-[calc(72px+env(safe-area-inset-bottom))] bg-[#f4f4f4]">
   <div x-cloak x-data="busApp()" x-show="tab === 'bus'" class="min-h-dvh bg-[#f4f4f4]">
     <header class="bg-neutral-950 pt-[env(safe-area-inset-top)] text-white">
       <div class="mx-auto max-w-3xl px-4 pt-3 pb-3 sm:px-8 sm:pt-5 sm:pb-5">
@@ -264,11 +264,12 @@
       </section>
     </main>
   </div>
-  <div x-cloak x-show="tab === 'fgc'" x-data="fgcApp()" x-effect="if (tab === 'fgc') ensure()" class="min-h-dvh bg-[#f4f4f4]">
+  <template x-for="provider in ['fgc','renfe']" :key="provider">
+  <div x-cloak x-show="tab === provider" x-data="fgcApp(provider)" x-effect="if (tab === provider) ensure()" class="min-h-dvh bg-[#f4f4f4]">
     <header class="bg-neutral-950 pt-[env(safe-area-inset-top)] text-white">
       <div class="mx-auto max-w-3xl px-4 pt-3 pb-3 sm:px-8 sm:pt-5 sm:pb-5">
         <div class="mb-3 flex items-center justify-between gap-3">
-          <div class="flex items-center gap-2.5"><i data-lucide="train-front" class="size-5"></i><h1 class="text-lg font-semibold tracking-tight">FGC departures</h1></div>
+          <div class="flex items-center gap-2.5"><i data-lucide="train-front" class="size-5"></i><h1 class="text-lg font-semibold tracking-tight" x-text="operator + ' departures'"></h1></div>
           <div class="flex items-center gap-2"><span class="text-[11px] font-medium text-neutral-400" role="status" x-text="sourceStatus"></span><button type="button" aria-label="Refresh timetable" @click="load()" :disabled="loading" class="grid size-11 place-items-center rounded-full bg-white/10 disabled:opacity-50"><span :class="loading ? 'motion-safe:animate-spin' : ''"><i data-lucide="refresh-cw" class="size-4"></i></span></button></div>
         </div>
         <div class="grid grid-cols-2 gap-1 rounded-xl bg-neutral-800 p-1" role="group" aria-label="Travel direction">
@@ -282,7 +283,7 @@
       </div>
     </header>
     <main class="mx-auto max-w-3xl space-y-3 px-4 py-3 sm:px-8 sm:py-5">
-      <template x-if="!hasDay"><section class="rounded-xl bg-white p-4 text-sm text-neutral-600"><p class="font-semibold text-neutral-950" x-text="loading ? 'Loading timetable…' : 'Timetable unavailable for this date'"></p><p class="mt-1 text-xs" x-show="!loading">The official FGC schedule has not been downloaded for this date.</p><button x-show="!loading" @click="load()" class="mt-3 min-h-11 rounded-lg bg-neutral-950 px-4 text-xs font-semibold text-white">Retry</button><a x-show="!loading" class="ml-3 text-xs underline" href="https://www.fgc.cat/en/lines-and-schedule/">FGC timetable</a></section></template>
+      <template x-if="!hasDay"><section class="rounded-xl bg-white p-4 text-sm text-neutral-600"><p class="font-semibold text-neutral-950" x-text="loading ? 'Loading timetable…' : 'Timetable unavailable for this date'"></p><p class="mt-1 text-xs" x-show="!loading" x-text="'The official '+operator+' schedule has not been downloaded for this date.'"></p><button x-show="!loading" @click="load()" class="mt-3 min-h-11 rounded-lg bg-neutral-950 px-4 text-xs font-semibold text-white">Retry</button><a x-show="!loading" class="ml-3 text-xs underline" :href="officialUrl" x-text="operator+' timetable'"></a></section></template>
       <template x-if="error && hasDay"><p role="status" class="rounded-lg bg-white p-3 text-xs text-neutral-600">Showing the last downloaded timetable.</p></template>
       <template x-if="hasDay && !upcoming.length && !active.length"><section class="rounded-xl bg-white p-4"><h2 class="text-sm font-semibold">No more departures</h2><button x-show="day===today" @click="changeDate(fgcShift(today,1))" class="mt-2 rounded-lg bg-neutral-950 px-3 py-2.5 text-xs font-semibold text-white">Tomorrow</button></section></template>
       <template x-for="section in sections" :key="section.id">
@@ -326,10 +327,12 @@
       <button x-show="past.length>0" type="button" @click="showPast=!showPast" :aria-expanded="showPast" class="min-h-11 w-full rounded-lg bg-white text-xs font-semibold" x-text="showPast?'Hide earlier departures':'Earlier departures · '+past.length"></button>
     </main>
   </div>
+  </template>
   <nav class="fixed inset-x-0 bottom-0 z-50 bg-white shadow-[0_-4px_24px_rgba(0,0,0,0.06)] pb-[env(safe-area-inset-bottom)]" aria-label="Transport">
-    <div class="mx-auto grid max-w-3xl grid-cols-2 px-4">
+    <div class="mx-auto grid max-w-3xl grid-cols-3 px-4">
       <button type="button" @click="switchTab('bus')" :aria-current="tab==='bus'?'page':null" :class="tab==='bus'?'text-neutral-950':'text-neutral-400'" class="flex min-h-[60px] flex-col items-center justify-center gap-1 text-[11px] font-semibold"><span class="grid h-8 w-14 place-items-center rounded-full" :class="tab==='bus'?'bg-neutral-950 text-white':''"><i data-lucide="bus-front" class="size-5"></i></span>Bus</button>
       <button type="button" @click="switchTab('fgc')" :aria-current="tab==='fgc'?'page':null" :class="tab==='fgc'?'text-neutral-950':'text-neutral-400'" class="flex min-h-[60px] flex-col items-center justify-center gap-1 text-[11px] font-semibold"><span class="grid h-8 w-14 place-items-center rounded-full" :class="tab==='fgc'?'bg-neutral-950 text-white':''"><i data-lucide="train-front" class="size-5"></i></span>FGC</button>
+      <button type="button" @click="switchTab('renfe')" :aria-current="tab==='renfe'?'page':null" :class="tab==='renfe'?'text-neutral-950':'text-neutral-400'" class="flex min-h-[60px] flex-col items-center justify-center gap-1 text-[11px] font-semibold"><span class="grid h-8 w-14 place-items-center rounded-full" :class="tab==='renfe'?'bg-neutral-950 text-white':''"><i data-lucide="train-front-tunnel" class="size-5"></i></span>Renfe</button>
     </div>
   </nav>
 </div>
