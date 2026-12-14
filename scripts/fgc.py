@@ -55,7 +55,15 @@ def build(raw, today, provider="fgc"):
             if name not in names:
                 return []
             with z.open(names[name]) as f:
-                return list(csv.DictReader(io.TextIOWrapper(f, encoding="utf-8-sig", newline="")))
+                reader = csv.DictReader(io.TextIOWrapper(f, encoding="utf-8-sig", newline=""))
+                if not is_renfe:
+                    return list(reader)
+                # Renfe pads CSV headers and IDs inconsistently across tables.
+                return [
+                    {key.strip(): value.strip() if value is not None else ""
+                     for key, value in row.items() if key is not None}
+                    for row in reader
+                ]
         routes = {}
         for r in rows("routes.txt"):
             line = r["route_short_name"].strip().upper()

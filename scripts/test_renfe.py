@@ -11,6 +11,32 @@ class RenfeTest(unittest.TestCase):
         self.assertIsNone(renfe_endpoint("Montcada i Reixac-Manresa"))
         self.assertIsNone(renfe_endpoint("Manresa-Baixador"))
 
+    def test_padded_renfe_csv(self):
+        tables = {
+            "routes.txt": "route_id,route_short_name,route_type\nr , R4,2\n",
+            "trips.txt": "route_id,service_id,trip_id\nr,d,a \nr,d,b \n",
+            "stops.txt": "stop_id,stop_name\nm,Manresa\ns,Barcelona-Sants\n",
+            "stop_times.txt": (
+                "trip_id,arrival_time,departure_time,stop_id,stop_sequence\n"
+                "a,06:00:00,06:00:00,m,1\na,07:30:00,07:30:00,s,2\n"
+                "b,10:00:00,10:00:00,s,1\nb,11:30:00,11:30:00,m,2\n"
+            ),
+            "calendar.txt": (
+                "service_id,monday,tuesday,wednesday,thursday,friday,saturday,sunday,start_date,end_date \n"
+                "d ,1,1,1,1,1,1,1,20261201,20261231 \n"
+            ),
+        }
+        buffer = io.BytesIO()
+        with zipfile.ZipFile(buffer, "w") as archive:
+            for name, content in tables.items():
+                archive.writestr(name, content)
+        result = build(buffer.getvalue(), date(2026, 12, 14), "renfe")
+        today = [result["trips"][i] for i in result["days"]["2026-12-14"]]
+        self.assertEqual(len(today), 2)
+        self.assertEqual(
+            {trip["direction"] for trip in today}, {"manresa-barcelona", "barcelona-manresa"}
+        )
+
     def test_extract_segment_both_directions_exclude_buses(self):
         tables = {
             "routes.txt":"route_id,route_short_name,route_type\nr,R4,2\nbus,R4,3\n",
